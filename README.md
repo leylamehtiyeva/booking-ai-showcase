@@ -312,7 +312,6 @@ On the 58 development cases, effective accuracy was 54/58 (Gemini 2.5 Flash), 51
 
 ## Limitations
 
-- **Demo data.** The demo and the HTTP API run on bundled sample listings (fixture data), not on live inventory.
 - **Historical metrics.** The evaluation results above come from earlier versions of the system. The end-to-end number is a pre-fix baseline.
 - **No scored evaluation for listing questions.** `LISTING_QUESTION` factual resolution has unit and smoke coverage but no dedicated scored evaluation.
 - **No post-generation check.** Search, chat and clarification replies are LLM-worded over already-decided outcomes, with a deterministic fallback, but there is no separate post-generation factual verifier.
