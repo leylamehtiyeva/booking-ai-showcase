@@ -271,6 +271,15 @@ Core components were evaluated separately against hand-labelled golden sets. All
 
 Python, Pydantic, Google ADK, Gemini (default) and Groq-hosted models, FastAPI, Streamlit, Astro + React (web front end), pytest.
 
----
+## License and attribution
 
-The materials in this repository are shared for viewing only. No license is granted to reuse them.
+The materials in this repository are by **Leyla Mehtiyeva** and are licensed under the [Creative Commons Attribution 4.0 International License (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/). That covers the text of this README, the architecture diagrams and the demo recording. The full license text is in [`LICENSE`](LICENSE).
+
+You may reuse and adapt them, including commercially, as long as you:
+
+- credit Leyla Mehtiyeva as the author;
+- link to the original repository: <https://github.com/leylamehtiyeva/booking-ai-showcase>;
+- link to the license: <https://creativecommons.org/licenses/by/4.0/>;
+- indicate if you made changes.
+
+The license applies only to the materials published in this showcase repository. It does not cover the source code, prompts, data or any other part of the Booking AI System application, none of which is published here.
