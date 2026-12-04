@@ -6,6 +6,9 @@ The system is built around **explicit conversation state and typed contracts**, 
 
 > This repository is a showcase. It describes how the system works, what it does and how it was evaluated. The application source code, prompts and evaluation data are not published here.
 
+**Project Website:** <https://booking-ai-system.pages.dev/>\
+The website shows what Booking AI can do, how the pipeline works, the evaluation results, and example conversations recorded on sample data.
+
 ![Simplified architecture of Booking AI](assets/booking_ai_simplified_architecture.png)
 
 *Simplified architecture. A sparkle marks a step that uses an LLM. Every other step is deterministic. A vector version is in [`assets/booking_ai_simplified_architecture.svg`](assets/booking_ai_simplified_architecture.svg).*
@@ -245,8 +248,57 @@ Core components were evaluated separately against hand-labelled golden sets. All
 
 **Not covered by a scored evaluation:**
 - The full `LISTING_QUESTION` flow is covered by unit tests and manual smoke runs. It does not have a dedicated scored evaluation yet.
-- The Conversation Router was evaluated on a separate labelled set of routing turns. That benchmark is not public yet, so its numbers are not reported here.
 - The project has an offline unit and multi-turn integration test suite that runs without network access or API keys. Tests check behaviour. They are not a quality metric and are not counted as evaluation above.
+
+### Experimental router benchmark
+
+The Conversation Router decides what every message is, so its quality, latency and cost affect every turn. A separate experiment, run with live calls to the Jev and Gemini APIs, compared three ways to implement it on the same labelled routing turns. **This was an experiment, not a production integration:** the application runtime uses the Gemini router, and Jev is not part of it.
+
+**Three routing pipelines:**
+
+| Pipeline | How it routes |
+|---|---|
+| Gemini 2.5 Flash router | The application's own router: one LLM call per message, with instructions describing the four actions and the clarification and reference rules. The output is JSON constrained by a Pydantic schema and is read directly as the route. |
+| Gemini 3.5 Flash-Lite router | The same router and identical instructions, with a different model. |
+| Jev 1.14.0 pipeline | The message and state are sent to Jev (TypeSafe AI) as a set of independent **multiple-choice questions**. A deterministic Python projection then combines the answers into a route. |
+
+**How the Jev pipeline works:**
+- **Which questions are asked** depends only on the structure of the state, never on the wording of the message:
+  - what the action would be on its own;
+  - which shown listing is meant, if results are shown;
+  - whether the message reads as a search change or a question about the results, if both a search and results exist;
+  - how an open clarification is resolved, if one is pending.
+
+  A request contains between one and five questions.
+- **The projection** fills each route field from the answers that apply to it, or from a fixed contract rule, and records where every value came from.
+- **When answers contradict each other or leave a field undetermined,** it returns no route instead of silently picking one.
+
+So the difference is in the interface: Gemini produces the whole decision in one structured output, while the Jev pipeline splits the decision into small closed questions and assembles the route in code.
+
+**Dataset.** 139 labelled routing turns: 58 development and 81 holdout. Most were adapted from public hotel-booking dialogues (Taskmaster-2), and a smaller part are synthetic. The holdout was frozen before the published runs. Each turn is scored against a gold route: action, clarification status and reason, result scope, target listing, and resolution of a pending clarification.
+
+**Results on the holdout (81 cases, one run per pipeline, November 2026):**
+
+| Metric | Gemini 2.5 Flash router | Gemini 3.5 Flash-Lite router | Jev 1.14.0 pipeline |
+|---|---:|---:|---:|
+| Effective routing accuracy | 77/81 | 76/81 | 77/81 |
+| No route returned | 0 | 0 | 3 |
+| Router latency, p50 / p95 | 2.17 s / 6.58 s | 1.43 s / 1.78 s | 0.47 s / 0.83 s |
+| Estimated API cost per 1,000 requests | $1.06 | $1.37 | $0.09 |
+
+*Effective routing accuracy:* agreement with the gold route after the application's deterministic handling of certain routes. A turn without a returned route counts as incorrect.
+
+On the 58 development cases, effective accuracy was 54/58 (Gemini 2.5 Flash), 51/58 (Gemini 3.5 Flash-Lite) and 55/58 (Jev).
+
+**Limitations:**
+- **Too few cases to rank the pipelines.** The sample is small and each pipeline was run once. On the holdout, accuracy differs by at most one case (one case ≈ 1.2 percentage points), and the pipelines miss different cases. No significance tests or confidence intervals are reported.
+- **No clarification turns in the holdout.** All holdout cases have a resolvable gold route. Clarification and pending-clarification handling appear only in a small part of the development set.
+- **Pipelines, not models.** The pipelines differ in interface, instructions, model and request size at the same time, so the results compare pipelines, not base models.
+- **Latency.** Latency is client-side time for the routing step only, including network and provider queueing. It is not the time of a full assistant reply.
+- **Cost.** Cost is **estimated** from provider-reported token usage and published prices. It is not a billed amount. The Gemini figures include implicit prompt caching as it occurred in the runs.
+- **Incomplete outcomes.** What the application would do with a turn where the Jev pipeline returned no route was not evaluated.
+
+**Takeaway.** At this sample size the three pipelines cannot be separated on routing accuracy. The Jev pipeline routed about 3–5× faster and at an estimated 11–19× lower API cost. Its trade-off is that, in 3 of 81 holdout cases, its answers did not combine into a route. The decomposition also makes every route field traceable to a specific answer or rule. On this dataset, a closed-question design with deterministic assembly reached the same accuracy range as structured output at much lower latency and estimated cost. The experiment does not show that one model or design is better in general.
 
 ## Engineering beyond the core flow
 
